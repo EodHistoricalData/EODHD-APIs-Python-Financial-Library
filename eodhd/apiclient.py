@@ -1,6 +1,7 @@
 #apiclient.py
 
 import sys
+import warnings
 from json.decoder import JSONDecodeError
 from enum import Enum
 from datetime import datetime
@@ -24,6 +25,7 @@ from eodhd.APIs import LiveStockPricesAPI
 from eodhd.APIs import LiveExtendedQuotesAPI
 from eodhd.APIs import EconomicEventsDataAPI
 from eodhd.APIs import InsiderTransactionsAPI
+from eodhd.APIs import InsiderTransactionsV2API
 from eodhd.APIs import FundamentalDataAPI
 from eodhd.APIs import BulkEodSplitsDividendsDataAPI
 from eodhd.APIs import UpcomgingEarningsAPI
@@ -52,6 +54,10 @@ from eodhd.APIs import BulkFundamentalsAPI
 from eodhd.APIs import TreasuryAPI
 from eodhd.APIs import ExchangeDetailsV2API
 from eodhd.APIs import CongressionalTradesAPI
+from eodhd.APIs import CreditSovereignRiskAPI
+from eodhd.APIs import SanctionsAPI
+from eodhd.APIs import InterestRatesAPI
+from eodhd.APIs import RealEstateAPI
 
 #Marketplace endpoints
 from eodhd.APIs import MPIndexComponentsAPI
@@ -708,7 +714,9 @@ class APIClient:
         code: str = None,
         limit: int = None,
     ) -> list:
-        """Available args:
+        """Obsolete legacy endpoint. Use get_insider_transactions_v2() for SEC Form 4 data.
+
+        Available args:
         date_from (not required) - date from with format Y-m-d. Example: 2000-01-01
         date_to (not required) - date from with format Y-m-d. Example: 2000-01-01
         code (not required) - to get the data only for Apple Inc (AAPL), use AAPL.US or AAPL ticker code.
@@ -716,6 +724,12 @@ class APIClient:
         limit (not required) - the limit for entries per result, from 1 to 1000. Default value: 100.
         For more information visit: https://eodhistoricaldata.com/financial-apis/insider-transactions-api/
         """
+        warnings.warn(
+            "get_insider_transactions_data() is obsolete. "
+            "Use get_insider_transactions_v2(symbol=...) for SEC Form 4 data.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
 
         api_call = InsiderTransactionsAPI(session=self._session, timeout=self._timeout)
         return api_call.get_insider_transactions_data(
@@ -724,6 +738,35 @@ class APIClient:
             date_to=date_to,
             code=code,
             limit=limit,
+        )
+
+    def get_insider_transactions_v2(
+        self,
+        symbol: str,
+        page_offset: int = None,
+        page_limit: int = None,
+    ) -> dict:
+        """Insider Transactions v2 (SEC Form 4): GET /sec-filings/{symbol}/form4
+
+        Returns paginated SEC Form 4 filings parsed directly from EDGAR. Each filing
+        contains non-derivative (direct stock) and derivative (options, RSUs, warrants)
+        transactions plus referenced footnotes.
+
+        Args:
+            symbol: US ticker symbol (e.g. 'AAPL' or 'AAPL.US')
+            page_offset: pagination offset (zero-based, default 0)
+            page_limit: page size (1-100, default 20)
+
+        Cost: 10 API calls per request. Plans: Fundamentals and All-In-One.
+
+        For more information visit: https://eodhd.com/financial-apis/insider-transactions-api/
+        """
+        api_call = InsiderTransactionsV2API(session=self._session, timeout=self._timeout)
+        return api_call.get_sec_filings_form4(
+            api_token=self._api_key,
+            symbol=symbol,
+            page_offset=page_offset,
+            page_limit=page_limit,
         )
 
     def get_fundamentals_data(self, ticker: str, filter: str = None, historical: int = None,
@@ -1689,6 +1732,376 @@ class APIClient:
         """
         api_call = MPUnicornbayExtrasAPI(session=self._session, timeout=self._timeout)
         return api_call.get_logo(api_token=self._api_key, symbol=symbol)
+
+    # ------------------------------------------------------------------
+    # Credit & Sovereign Risk API (/api/credit-risk)
+    # ------------------------------------------------------------------
+    def get_sovereign_risk_premium(self, country=None, region=None, as_of=None,
+                                   page_offset=None, page_limit=None):
+        """
+        Credit & Sovereign Risk: sovereign risk premium
+        Endpoint: GET /api/credit-risk/sovereign/risk-premium
+
+        Args:
+            country [OPTIONAL] - filter[country], e.g. "USA" or "US"
+            region  [OPTIONAL] - filter[region]
+            as_of   [OPTIONAL] - filter[as_of], YYYY-MM-DD
+            page_offset / page_limit [OPTIONAL] - pagination
+        Returns: dict envelope { data, meta, links }
+        """
+        api_call = CreditSovereignRiskAPI(session=self._session, timeout=self._timeout)
+        return api_call.get_sovereign_risk_premium(
+            api_token=self._api_key, country=country, region=region, as_of=as_of,
+            page_offset=page_offset, page_limit=page_limit,
+        )
+
+    def get_sovereign_credit_ratings(self, country=None, as_of=None,
+                                     page_offset=None, page_limit=None):
+        """
+        Credit & Sovereign Risk: sovereign credit ratings
+        Endpoint: GET /api/credit-risk/sovereign/credit-ratings
+
+        Args:
+            country [OPTIONAL] - filter[country]
+            as_of   [OPTIONAL] - filter[as_of], YYYY-MM-DD
+            page_offset / page_limit [OPTIONAL] - pagination
+        Returns: dict envelope { data, meta, links }
+        """
+        api_call = CreditSovereignRiskAPI(session=self._session, timeout=self._timeout)
+        return api_call.get_sovereign_credit_ratings(
+            api_token=self._api_key, country=country, as_of=as_of,
+            page_offset=page_offset, page_limit=page_limit,
+        )
+
+    def get_sovereign_cds_spreads(self, country=None, as_of=None,
+                                  page_offset=None, page_limit=None):
+        """
+        Credit & Sovereign Risk: sovereign CDS spreads
+        Endpoint: GET /api/credit-risk/sovereign/cds-spreads
+
+        Args:
+            country [OPTIONAL] - filter[country]
+            as_of   [OPTIONAL] - filter[as_of], YYYY-MM-DD
+            page_offset / page_limit [OPTIONAL] - pagination
+        Returns: dict envelope { data, meta, links }
+        """
+        api_call = CreditSovereignRiskAPI(session=self._session, timeout=self._timeout)
+        return api_call.get_sovereign_cds_spreads(
+            api_token=self._api_key, country=country, as_of=as_of,
+            page_offset=page_offset, page_limit=page_limit,
+        )
+
+    def get_sovereign_default_spreads(self, rating=None, as_of=None,
+                                      page_offset=None, page_limit=None):
+        """
+        Credit & Sovereign Risk: sovereign default spreads
+        Endpoint: GET /api/credit-risk/sovereign/default-spreads
+
+        Args:
+            rating [OPTIONAL] - filter[rating]
+            as_of  [OPTIONAL] - filter[as_of], YYYY-MM-DD
+            page_offset / page_limit [OPTIONAL] - pagination
+        Returns: dict envelope { data, meta, links }
+        """
+        api_call = CreditSovereignRiskAPI(session=self._session, timeout=self._timeout)
+        return api_call.get_sovereign_default_spreads(
+            api_token=self._api_key, rating=rating, as_of=as_of,
+            page_offset=page_offset, page_limit=page_limit,
+        )
+
+    def get_corporate_cmdi(self, from_date=None, to_date=None,
+                           page_offset=None, page_limit=None):
+        """
+        Credit & Sovereign Risk: corporate CMDI (credit market distress index)
+        Endpoint: GET /api/credit-risk/corporate/cmdi
+
+        Args:
+            from_date [OPTIONAL] - filter[from], YYYY-MM-DD
+            to_date   [OPTIONAL] - filter[to], YYYY-MM-DD
+            page_offset / page_limit [OPTIONAL] - pagination
+        Returns: dict envelope { data, meta, links }
+        """
+        api_call = CreditSovereignRiskAPI(session=self._session, timeout=self._timeout)
+        return api_call.get_corporate_cmdi(
+            api_token=self._api_key, from_date=from_date, to_date=to_date,
+            page_offset=page_offset, page_limit=page_limit,
+        )
+
+    def get_corporate_hqm_yields(self, tenor=None, yield_type=None, from_date=None,
+                                 to_date=None, page_offset=None, page_limit=None):
+        """
+        Credit & Sovereign Risk: corporate HQM yields
+        Endpoint: GET /api/credit-risk/corporate/hqm-yields
+
+        Args:
+            tenor      [OPTIONAL] - filter[tenor] (single value or CSV)
+            yield_type [OPTIONAL] - filter[type], "par", "spot" or CSV "spot,par"
+            from_date  [OPTIONAL] - filter[from], YYYY-MM-DD
+            to_date    [OPTIONAL] - filter[to], YYYY-MM-DD
+            page_offset / page_limit [OPTIONAL] - pagination
+        Returns: dict envelope { data, meta, links }
+        """
+        api_call = CreditSovereignRiskAPI(session=self._session, timeout=self._timeout)
+        return api_call.get_corporate_hqm_yields(
+            api_token=self._api_key, tenor=tenor, yield_type=yield_type, from_date=from_date,
+            to_date=to_date, page_offset=page_offset, page_limit=page_limit,
+        )
+
+    def get_cds_market_aggregates(self, metric=None, dimension=None, value=None,
+                                  region=None, from_date=None, to_date=None,
+                                  page_offset=None, page_limit=None):
+        """
+        Credit & Sovereign Risk: CDS market aggregates
+        Endpoint: GET /api/credit-risk/cds-market/aggregates
+
+        Args:
+            metric    [OPTIONAL] - filter[metric], e.g. "gross_notional"
+            dimension [OPTIONAL] - filter[dimension], "grade" or "cleared_status"
+            value     [OPTIONAL] - filter[value], a specific breakdown value
+            region    [OPTIONAL] - filter[region]
+            from_date [OPTIONAL] - filter[from], YYYY-MM-DD
+            to_date   [OPTIONAL] - filter[to], YYYY-MM-DD
+            page_offset / page_limit [OPTIONAL] - pagination
+        Returns: dict envelope { data, meta, links }
+        """
+        api_call = CreditSovereignRiskAPI(session=self._session, timeout=self._timeout)
+        return api_call.get_cds_market_aggregates(
+            api_token=self._api_key, metric=metric, dimension=dimension,
+            value=value, region=region, from_date=from_date, to_date=to_date,
+            page_offset=page_offset, page_limit=page_limit,
+        )
+
+    # ------------------------------------------------------------------
+    # Sanctions API (/api/sanctions)
+    # ------------------------------------------------------------------
+    def get_sanctions_entities(self, q=None, program=None, country=None, source=None,
+                               entity_type=None, active=None,
+                               page_offset=None, page_limit=None):
+        """
+        Sanctions: sanctioned entities
+        Endpoint: GET /api/sanctions/entities
+
+        Note: sanctions endpoints use bare query params, NOT filter[...].
+
+        Args:
+            q           [OPTIONAL] - free-text search (min 2 chars)
+            program     [OPTIONAL] - program
+            country     [OPTIONAL] - country
+            source      [OPTIONAL] - source (currently only "ofac")
+            entity_type [OPTIONAL] - type: "individual"|"entity"|"vessel"|"aircraft"
+            active      [OPTIONAL] - "true"/"false" (bool accepted)
+            page_offset / page_limit [OPTIONAL] - pagination
+        Returns: dict envelope { data, meta, links }
+        """
+        api_call = SanctionsAPI(session=self._session, timeout=self._timeout)
+        return api_call.get_entities(
+            api_token=self._api_key, q=q, program=program, country=country,
+            source=source, entity_type=entity_type, active=active,
+            page_offset=page_offset, page_limit=page_limit,
+        )
+
+    def get_sanctions_vessels(self, q=None, imo=None, flag=None, vessel_type=None,
+                              program=None, source=None,
+                              page_offset=None, page_limit=None):
+        """
+        Sanctions: sanctioned vessels
+        Endpoint: GET /api/sanctions/vessels
+
+        Note: sanctions endpoints use bare query params, NOT filter[...].
+
+        Args:
+            q           [OPTIONAL] - free-text search (min 2 chars)
+            imo         [OPTIONAL] - IMO number
+            flag        [OPTIONAL] - flag
+            vessel_type [OPTIONAL] - vessel type
+            program     [OPTIONAL] - program
+            source      [OPTIONAL] - source (currently only "ofac")
+            page_offset / page_limit [OPTIONAL] - pagination
+        Returns: dict envelope { data, meta, links }
+        """
+        api_call = SanctionsAPI(session=self._session, timeout=self._timeout)
+        return api_call.get_vessels(
+            api_token=self._api_key, q=q, imo=imo, flag=flag, vessel_type=vessel_type,
+            program=program, source=source,
+            page_offset=page_offset, page_limit=page_limit,
+        )
+
+    def get_sanctions_programs(self):
+        """
+        Sanctions: list of sanctions programs
+        Endpoint: GET /api/sanctions/programs
+
+        Takes no params and is not paginated.
+        Returns: dict envelope { data, meta, links }; data items have program, count.
+        """
+        api_call = SanctionsAPI(session=self._session, timeout=self._timeout)
+        return api_call.get_programs(api_token=self._api_key)
+
+    def get_sanctions_sources(self):
+        """
+        Sanctions: list of sanctions sources
+        Endpoint: GET /api/sanctions/sources
+
+        Takes no params and is not paginated.
+        Returns: dict envelope { data, meta, links }; data items have name.
+        """
+        api_call = SanctionsAPI(session=self._session, timeout=self._timeout)
+        return api_call.get_sources(api_token=self._api_key)
+
+    # ------------------------------------------------------------------
+    # Interest Rates & Spreads API (/api/rates, /api/spreads)
+    # ------------------------------------------------------------------
+    def get_reference_rates(self, code=None, currency=None, from_date=None, to_date=None,
+                            page_offset=None, page_limit=None):
+        """
+        Interest Rates: reference rates
+        Endpoint: GET /api/rates/reference-rates
+
+        Args:
+            code      [OPTIONAL] - filter[code]
+            currency  [OPTIONAL] - filter[currency]; currently populated: USD (SOFR),
+                        GBP (SONIA), EUR (ESTR). Uppercased but not restricted client-side.
+            from_date [OPTIONAL] - filter[from], YYYY-MM-DD
+            to_date   [OPTIONAL] - filter[to], YYYY-MM-DD
+            page_offset / page_limit [OPTIONAL] - pagination
+        Returns: dict envelope { data, meta, links }
+        """
+        api_call = InterestRatesAPI(session=self._session, timeout=self._timeout)
+        return api_call.get_reference_rates(
+            api_token=self._api_key, code=code, currency=currency,
+            from_date=from_date, to_date=to_date,
+            page_offset=page_offset, page_limit=page_limit,
+        )
+
+    def get_policy_rates(self, code=None, country=None, central_bank=None,
+                         from_date=None, to_date=None,
+                         page_offset=None, page_limit=None):
+        """
+        Interest Rates: central bank policy rates
+        Endpoint: GET /api/rates/policy-rates
+
+        Args:
+            code         [OPTIONAL] - filter[code]
+            country      [OPTIONAL] - filter[country]
+            central_bank [OPTIONAL] - filter[central_bank]
+            from_date    [OPTIONAL] - filter[from], YYYY-MM-DD
+            to_date      [OPTIONAL] - filter[to], YYYY-MM-DD
+            page_offset / page_limit [OPTIONAL] - pagination
+        Returns: dict envelope { data, meta, links }
+        """
+        api_call = InterestRatesAPI(session=self._session, timeout=self._timeout)
+        return api_call.get_policy_rates(
+            api_token=self._api_key, code=code, country=country,
+            central_bank=central_bank, from_date=from_date, to_date=to_date,
+            page_offset=page_offset, page_limit=page_limit,
+        )
+
+    def get_funding_stress(self, code=None, from_date=None, to_date=None):
+        """
+        Spreads: funding stress spreads
+        Endpoint: GET /api/spreads/funding-stress
+
+        Note: this endpoint does NOT support pagination.
+
+        Args:
+            code      [OPTIONAL] - filter[code]
+            from_date [OPTIONAL] - filter[from], YYYY-MM-DD
+            to_date   [OPTIONAL] - filter[to], YYYY-MM-DD
+        Returns: dict envelope { data, meta, links }
+        """
+        api_call = InterestRatesAPI(session=self._session, timeout=self._timeout)
+        return api_call.get_funding_stress(
+            api_token=self._api_key, code=code, from_date=from_date, to_date=to_date,
+        )
+
+    def get_real_estate_countries(self, sort=None, page_limit=None, page_offset=None):
+        """
+        Real Estate Data API: covered countries and their datasets.
+        Endpoint: GET /api/real-estate/countries
+
+        Args:
+            sort        [OPTIONAL] - one of code, -code, name, -name
+            page_limit  [OPTIONAL] - 1..500 (default 50)
+            page_offset [OPTIONAL] - >= 0 (default 0)
+        Returns: dict envelope { data, meta, links }
+        For more information visit: https://eodhd.com/financial-apis/real-estate-data-api
+        """
+        api_call = RealEstateAPI(session=self._session, timeout=self._timeout)
+        return api_call.get_real_estate_countries(
+            api_token=self._api_key, sort=sort,
+            page_limit=page_limit, page_offset=page_offset,
+        )
+
+    def get_real_estate_selected_prices(self, code, type=None, metric=None, from_date=None,
+                                        to_date=None, sort=None,
+                                        page_limit=None, page_offset=None):
+        """
+        Real Estate Data API: Selected Property Prices (SPP), headline harmonised series.
+        Endpoint: GET /api/real-estate/{code}
+
+        Args:
+            code        [REQUIRED] - ISO alpha-2 country code (case-insensitive), e.g. "US"
+            type        [OPTIONAL] - filter[type], nominal or real
+            metric      [OPTIONAL] - filter[metric], index or yoy
+            from_date   [OPTIONAL] - filter[from], period YYYY-Qn (e.g. 2020-Q1)
+            to_date     [OPTIONAL] - filter[to], period YYYY-Qn
+            sort        [OPTIONAL] - one of period, -period, value, -value
+            page_limit  [OPTIONAL] - 1..500 (default 50)
+            page_offset [OPTIONAL] - >= 0 (default 0)
+        Returns: dict envelope { data, meta, links }
+        For more information visit: https://eodhd.com/financial-apis/real-estate-data-api
+        """
+        api_call = RealEstateAPI(session=self._session, timeout=self._timeout)
+        return api_call.get_real_estate_selected_prices(
+            api_token=self._api_key, code=code, type=type, metric=metric,
+            from_date=from_date, to_date=to_date, sort=sort,
+            page_limit=page_limit, page_offset=page_offset,
+        )
+
+    def get_real_estate_detailed_prices(self, code, area=None, property_type=None, vintage=None,
+                                        freq=None, from_date=None, to_date=None, sort=None,
+                                        page_limit=None, page_offset=None):
+        """
+        Real Estate Data API: Detailed Property Prices (DPP), granular national series.
+        Endpoint: GET /api/real-estate/{code}/detailed
+
+        Args:
+            code          [REQUIRED] - ISO alpha-2 country code (case-insensitive), e.g. "AE"
+            area          [OPTIONAL] - filter[area], BIS covered-area dimension code
+            property_type [OPTIONAL] - filter[property_type]
+            vintage       [OPTIONAL] - filter[vintage]
+            freq          [OPTIONAL] - filter[freq], one of Q, A, M, H
+            from_date     [OPTIONAL] - filter[from], period (e.g. 2020-01 or 2020-Q1)
+            to_date       [OPTIONAL] - filter[to]
+            sort          [OPTIONAL] - one of period, -period, value, -value
+            page_limit    [OPTIONAL] - 1..500 (default 50)
+            page_offset   [OPTIONAL] - >= 0 (default 0)
+        Returns: dict envelope { data, meta, links }
+        For more information visit: https://eodhd.com/financial-apis/real-estate-data-api
+        """
+        api_call = RealEstateAPI(session=self._session, timeout=self._timeout)
+        return api_call.get_real_estate_detailed_prices(
+            api_token=self._api_key, code=code, area=area, property_type=property_type,
+            vintage=vintage, freq=freq, from_date=from_date, to_date=to_date,
+            sort=sort, page_limit=page_limit, page_offset=page_offset,
+        )
+
+    def get_real_estate_detailed_series(self, code):
+        """
+        Real Estate Data API: catalogue of available DPP series for a country.
+        Endpoint: GET /api/real-estate/{code}/detailed/series
+
+        Args:
+            code [REQUIRED] - ISO alpha-2 country code (case-insensitive), e.g. "US"
+
+        Note: parameterless catalogue; fmt=csv is not honoured (always JSON).
+        Returns: dict envelope { data, meta }
+        For more information visit: https://eodhd.com/financial-apis/real-estate-data-api
+        """
+        api_call = RealEstateAPI(session=self._session, timeout=self._timeout)
+        return api_call.get_real_estate_detailed_series(
+            api_token=self._api_key, code=code,
+        )
 
 
 class ScannerClient:
