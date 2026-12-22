@@ -68,39 +68,34 @@ class CongressionalTradesAPI(BaseAPI):
         dict
             JSON response with keys: data (array), meta (total, page), links (next).
         """
+        chamber = self._blank_to_none(chamber)
         if chamber is not None:
-            chamber = str(chamber).lower()
+            chamber = str(chamber).strip().lower()
             if chamber not in self._CHAMBERS:
                 raise ValueError("chamber must be 'senate' or 'house'.")
 
+        transaction_type = self._blank_to_none(transaction_type)
         if transaction_type is not None:
-            for value in str(transaction_type).split(","):
-                if value.strip().lower() not in self._TRANSACTION_TYPES:
-                    raise ValueError(
-                        "transaction_type values must be one of 'purchase', 'sale', 'exchange'."
-                    )
+            values = [value.strip().lower() for value in str(transaction_type).split(",")]
+            if any(value not in self._TRANSACTION_TYPES for value in values):
+                raise ValueError(
+                    "transaction_type values must be one of 'purchase', 'sale', 'exchange'."
+                )
+            transaction_type = ",".join(values)
+
+        if bioguide_id is not None:
+            bioguide_id = str(bioguide_id).upper()
 
         querystring = ""
-        if symbol is not None:
-            querystring += f"&symbol={symbol}"
-        if chamber is not None:
-            querystring += f"&chamber={chamber}"
-        if bioguide_id is not None:
-            querystring += f"&bioguide_id={bioguide_id}"
-        if transaction_type is not None:
-            querystring += f"&transaction_type={transaction_type}"
-        if transaction_date_from is not None:
-            querystring += f"&transaction_date_from={transaction_date_from}"
-        if transaction_date_to is not None:
-            querystring += f"&transaction_date_to={transaction_date_to}"
-        if disclosure_date_from is not None:
-            querystring += f"&disclosure_date_from={disclosure_date_from}"
-        if disclosure_date_to is not None:
-            querystring += f"&disclosure_date_to={disclosure_date_to}"
-        if page_offset is not None:
-            querystring += f"&page[offset]={int(page_offset)}"
-        if page_limit is not None:
-            querystring += f"&page[limit]={int(page_limit)}"
+        querystring += self._param("symbol", symbol)
+        querystring += self._param("chamber", chamber)
+        querystring += self._param("bioguide_id", bioguide_id)
+        querystring += self._param("transaction_type", transaction_type)
+        querystring += self._param("transaction_date_from", transaction_date_from)
+        querystring += self._param("transaction_date_to", transaction_date_to)
+        querystring += self._param("disclosure_date_from", disclosure_date_from)
+        querystring += self._param("disclosure_date_to", disclosure_date_to)
+        querystring += self._pagination(page_offset, page_limit)
 
         return self._rest_get_method(
             api_key=api_token,
