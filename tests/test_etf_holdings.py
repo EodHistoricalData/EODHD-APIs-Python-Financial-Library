@@ -28,11 +28,12 @@ def _mock_response(session, data=None, status=200, text=""):
 HOLDINGS_BODY = {
     "data": {
         "General": {"Code": "XLE", "Type": "ETF", "Exchange": "US", "Is_Complete": True},
-        "Holdings": {
-            "XOM.US": {"Code": "XOM", "Exchange": "US", "Name": "Exxon Mobil Corp",
-                       "Assets_%": 23.1, "Shares": 1000.0, "Value_USD": 100000.0},
-        },
-        "Top_10_Holdings": {},
+        "Holdings": [
+            {"Code": "XOM", "Exchange": "US", "Name": "Exxon Mobil Corp",
+             "Assets_%": 23.1, "Shares": 1000.0, "Value_USD": 100000.0,
+             "Asset_Category": "EC", "Payoff_Profile": "Long", "Currency": "USD"},
+        ],
+        "Top_10_Holdings": [],
         "Holdings_Count": 1,
         "Asset_Allocation": {},
         "Sector_Weights": {},
@@ -65,6 +66,7 @@ def test_holdings_url(mock_session):
     assert call_url.startswith("https://eodhd.com/api/etf/holdings/XLE?api_token=test1234567890123456")
     assert "page[" not in call_url
     assert result["data"]["Holdings_Count"] == 1
+    assert result["data"]["Holdings"][0]["Code"] == "XOM"
 
 
 def test_holdings_ticker_with_suffix_is_encoded(mock_session):
@@ -79,8 +81,8 @@ def test_holdings_blank_ticker_raises(mock_session):
     mock_session.get.assert_not_called()
 
 
-def test_holdings_empty_list_edge_case(mock_session):
-    """A fund with no positions returns Holdings as an empty list, not an object."""
+def test_holdings_fund_without_positions(mock_session):
+    """A fund with no positions returns an empty Holdings list."""
     body = {"data": {"General": {"Code": "GAID"}, "Holdings": [], "Top_10_Holdings": [],
                      "Holdings_Count": 0}, "meta": [], "links": []}
     _mock_response(mock_session, body)

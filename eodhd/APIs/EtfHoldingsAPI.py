@@ -34,7 +34,8 @@ class EtfHoldingsAPI(BaseAPI):
         Cost: 10 API calls per request. The demo token works for VTI.
 
         Notes:
-        - `data.Holdings` is an empty list (not an object) for a fund with no positions.
+        - `data.Holdings` and `data.Top_10_Holdings` are lists of positions, largest
+          weight first. Find a listed position by its `Code` and `Exchange`.
         """
         ticker = self._blank_to_none(ticker)
         if ticker is None:
@@ -65,7 +66,7 @@ class EtfHoldingsAPI(BaseAPI):
             page[offset] - zero-based, default 0
             page[limit]  - 1 to 5000, default 100
 
-        Cost: 10 API calls per request. The demo token is rejected (403).
+        Cost: 10 API calls per request. The demo token works for VTI only.
         """
         ticker = self._blank_to_none(ticker)
         if ticker is None:
